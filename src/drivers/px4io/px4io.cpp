@@ -1286,6 +1286,21 @@ int PX4IO::io_publish_raw_rc()
 		input_rc.values[i] = regs[prolog + i];
 	}
 
+	// =========== 修正后的打印代码 ===========
+	static hrt_abstime last_debug_print = 0;
+	if (hrt_absolute_time() - last_debug_print > 500000) {
+		// 修改点：(Count:%d) 改为 (Count:%u)，或者把变量强转一下
+		PX4_INFO("F4 RC Input: [1]:%d [2]:%d [3]:%d [4]:%d (Count:%d)",
+			input_rc.values[0],
+			input_rc.values[1],
+			input_rc.values[2],
+			input_rc.values[3],
+			(int)channel_count  // <--- 加上 (int) 强制转换
+		);
+		last_debug_print = hrt_absolute_time();
+	}
+	// ======================================
+
 	/* zero the remaining fields */
 	for (unsigned i = channel_count; i < (sizeof(input_rc.values) / sizeof(input_rc.values[0])); i++) {
 		input_rc.values[i] = 0;
