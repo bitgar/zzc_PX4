@@ -71,20 +71,26 @@ void Gyroscope::set_device_id(uint32_t device_id)
 
 void Gyroscope::SensorCorrectionsUpdate(bool force)
 {
+	// 检查是否被选择的传感器已经更新过了
 	// check if the selected sensor has updated
 	if (_sensor_correction_sub.updated() || force) {
 
+		// 如果陀螺仪设备ID为0，意味着设备无效，直接返回退出
 		// valid device id required
 		if (_device_id == 0) {
 			return;
 		}
 
+		// 定义陀螺仪校正的变量
 		sensor_correction_s corrections;
 
+		// 往corrections里写入订阅结果
 		if (_sensor_correction_sub.copy(&corrections)) {
+			// 遍历4个陀螺仪，找到与陀螺仪选择器中相匹配的那个校正结果
 			// find sensor_corrections index
 			for (int i = 0; i < MAX_SENSOR_COUNT; i++) {
 				if (corrections.gyro_device_ids[i] == _device_id) {
+					// 把对应的校正结果中的陀螺仪offset误差，赋值给thermal_offset变量
 					switch (i) {
 					case 0:
 						_thermal_offset = Vector3f{corrections.gyro_offset_0};
@@ -103,6 +109,7 @@ void Gyroscope::SensorCorrectionsUpdate(bool force)
 			}
 		}
 
+		// 如果没有在订阅到的校正数据里发现与陀螺仪选择器中向匹配的结果，那么将_thermal_offset清零，然后退出这个函数
 		// zero thermal offset if not found
 		_thermal_offset.zero();
 	}

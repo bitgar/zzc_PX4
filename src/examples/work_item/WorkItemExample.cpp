@@ -118,10 +118,10 @@ void WorkItemExample::Run()
 
 	// Example
 	//  publish some data
-	orb_test_s data{};
-	data.val = 314159;
-	data.timestamp = hrt_absolute_time();
-	_orb_test_pub.publish(data);
+	//orb_test_s data{};
+	// data.val = 314159;
+	// data.timestamp = hrt_absolute_time();
+	// _orb_test_pub.publish(data);
 
 
 	perf_end(_loop_perf);

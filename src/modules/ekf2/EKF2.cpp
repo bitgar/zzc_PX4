@@ -1,36 +1,3 @@
-/****************************************************************************
- *
- *   Copyright (c) 2015-2022 PX4 Development Team. All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- *
- * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in
- *    the documentation and/or other materials provided with the
- *    distribution.
- * 3. Neither the name PX4 nor the names of its contributors may be
- *    used to endorse or promote products derived from this software
- *    without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
- * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
- * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
- * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
- * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
- * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
- * POSSIBILITY OF SUCH DAMAGE.
- *
- ****************************************************************************/
-
 #include "EKF2.hpp"
 
 using namespace time_literals;
@@ -324,6 +291,7 @@ void EKF2::Run()
 		}
 	}
 
+	// 什么意思？防止没有把导航算法模块放入工作队列，这里注册一下，确保放入工作队列？
 	if (!_callback_registered) {
 		if (_multi_mode) {
 			_callback_registered = _vehicle_imu_sub.registerCallback();
@@ -342,18 +310,23 @@ void EKF2::Run()
 		vehicle_command_s vehicle_command;
 
 		if (_vehicle_command_sub.update(&vehicle_command)) {
+			//这里是检查CMD是否位于GPS的初始原点
 			if (vehicle_command.command == vehicle_command_s::VEHICLE_CMD_SET_GPS_GLOBAL_ORIGIN) {
 				if (!_ekf.control_status_flags().in_air) {
 
 					uint64_t origin_time {};
+					// 把vehicle_command这个参数中的经纬高读出来，放入变量中
 					double latitude = vehicle_command.param5;
 					double longitude = vehicle_command.param6;
 					float altitude = vehicle_command.param7;
 
+					//把经纬高放入_ekf的初始原点参数中
 					_ekf.setEkfGlobalOrigin(latitude, longitude, altitude);
 
+					// 合理化ekf导航算法的初始状态？
 					// Validate the ekf origin status.
 					_ekf.getEkfGlobalOrigin(origin_time, latitude, longitude, altitude);
+					//把LLA，也即经纬高下，NED原点数据输出
 					PX4_INFO("New NED origin (LLA): %3.10f, %3.10f, %4.3f\n", latitude, longitude, static_cast<double>(altitude));
 				}
 			}
@@ -365,9 +338,13 @@ void EKF2::Run()
 
 	hrt_abstime imu_dt = 0; // for tracking time slip later
 
+	// 如果EKF处于多实例，也即multi instance的状态？
+	// instance是不是指多个传感器？对的。
 	if (_multi_mode) {
 		const unsigned last_generation = _vehicle_imu_sub.get_last_generation();
+		//vehicle_imu_s包含了陀螺仪和加速度计的基本数据类型，还包含了陀螺仪和加速度计的设备号
 		vehicle_imu_s imu;
+		//获取imu数据
 		imu_updated = _vehicle_imu_sub.update(&imu);
 
 		if (imu_updated && (_vehicle_imu_sub.get_last_generation() != last_generation + 1)) {
@@ -424,9 +401,18 @@ void EKF2::Run()
 			}
 		}
 
-	} else {
+	} else
+	// 我的飞机应该是单实例，也即single instance
+	// 先看下面的程序
+	 {
 		const unsigned last_generation = _sensor_combined_sub.get_last_generation();
+		//这里的sensor_combined_s类型变量包含了陀螺仪和加速度计的基本数据类型
 		sensor_combined_s sensor_combined;
+		// 下面这个update最后调用了Subscription.hpp的update函数，而那个update函数
+		// 事实上调用了subscribe函数，应该是在获取话题里的数据
+		// 总体来说，当_sensor_combined_sub这个玩意儿有更新的时候，imu_updated被
+		// 置为true。bool _imu_updated{false}; 被定义在estimator_interface.h中，初始值是false
+		// 同时，在ekf.cpp的calculateOutputStates函数里被用来进行时间同步。
 		imu_updated = _sensor_combined_sub.update(&sensor_combined);
 
 		if (imu_updated && (_sensor_combined_sub.get_last_generation() != last_generation + 1)) {
@@ -446,6 +432,8 @@ void EKF2::Run()
 				imu_sample_new.delta_vel_clipping[2] = sensor_combined.accelerometer_clipping & sensor_combined_s::CLIPPING_Z;
 			}
 
+			// 把imu的采样时间间隔用陀螺仪的积分时间间隔来代替，不采用加速度计的积分时间间隔
+			// 把加速度计的零偏置零
 			imu_dt = sensor_combined.gyro_integral_dt;
 
 			if (sensor_combined.accel_calibration_count != _accel_calibration_count) {
@@ -456,9 +444,12 @@ void EKF2::Run()
 				_accel_calibration_count = sensor_combined.accel_calibration_count;
 
 				// reset bias learning
+				// 我在想，learning应该是指estimating，也就是估计的意思
+				// 所以上面那3个单词连起来，意思应该是“重置偏差（bias）的估计”
 				_accel_cal = {};
 			}
 
+			// 把陀螺仪的零漂置零
 			if (sensor_combined.gyro_calibration_count != _gyro_calibration_count) {
 
 				PX4_DEBUG("%d - resetting rate gyro bias", _instance);
@@ -471,6 +462,8 @@ void EKF2::Run()
 			}
 		}
 
+		// 把加速度计的零偏和陀螺仪的零漂置零
+		// 奇怪，下面这段代码跟上面那段代码都在重置加速度计和陀螺仪的bias，不知道有什么区别？
 		if (_sensor_selection_sub.updated() || (_device_id_accel == 0 || _device_id_gyro == 0)) {
 			sensor_selection_s sensor_selection;
 
@@ -501,10 +494,21 @@ void EKF2::Run()
 	if (imu_updated) {
 		const hrt_abstime now = imu_sample_new.time_us;
 
+		// 在_ekf中设置IMU的数据，就跟PX4-ECL中的测试例子一样
+		// setIMUData这个函数，既获取了最新的加速度数据，同时开辟EKF的时间融合窗口
 		// push imu data into estimator
 		_ekf.setIMUData(imu_sample_new);
-		PublishAttitude(now); // publish attitude immediately (uses quaternion from output predictor)
 
+		// 把输出预测器（output predictor）中，经过时间补偿的四元数姿态publish出去
+		// 姿态的输出频率是跟着IMU的采样频率来的。不知道这么理解对不对，但是我猜是这样
+		// publish attitude immediately (uses quaternion from output predictor)
+		PublishAttitude(now);
+
+		// 记录了初始时刻。用IMU采样的最新时刻减去初始时刻，得到运行时间。
+		// 积分IMU的采样时间间隔
+		// 把两个时间作差，计算得到时间偏差。我猜time slippage应该是指时间偏差
+		// 只有在初始时刻大于0的时候才会计算时间偏差，要不然就把初始时刻置为IMU的最新采样
+		// 时刻，偏差时间置为0。然后，从下一次IMU采样开始计算偏差时间。
 		// integrate time to monitor time slippage
 		if (_start_time_us > 0) {
 			_integrated_time_us += imu_dt;
@@ -574,6 +578,7 @@ void EKF2::Run()
 			.visual_odometry_timestamp_rel = ekf2_timestamps_s::RELATIVE_TIMESTAMP_INVALID,
 		};
 
+		//这里应该是把其他传感器的测量值压入_ekf中
 		UpdateAirspeedSample(ekf2_timestamps);
 		UpdateAuxVelSample(ekf2_timestamps);
 		UpdateBaroSample(ekf2_timestamps);
@@ -588,6 +593,7 @@ void EKF2::Run()
 		// run the EKF update and output
 		const hrt_abstime ekf_update_start = hrt_absolute_time();
 
+		// 这个update非常关键，调用了所有的导航解算算法
 		if (_ekf.update()) {
 			perf_set_elapsed(_ecl_ekf_update_full_perf, hrt_elapsed_time(&ekf_update_start));
 
@@ -1562,6 +1568,7 @@ void EKF2::UpdateBaroSample(ekf2_timestamps_s &ekf2_timestamps)
 
 		_ekf.set_air_density(airdata.rho);
 
+		// 把气压计的测量值压入_ekf中
 		_ekf.setBaroData(baroSample{airdata.timestamp_sample, airdata.baro_alt_meter});
 
 		_device_id_baro = airdata.baro_device_id;
@@ -2018,145 +2025,29 @@ int EKF2::task_spawn(int argc, char *argv[])
 		replay_mode = true;
 	}
 
-#if !defined(CONSTRAINED_FLASH)
-	bool multi_mode = false;
-	int32_t imu_instances = 0;
-	int32_t mag_instances = 0;
+	// otherwise launch regular
+	EKF2 *ekf2_inst = new EKF2(false, px4::wq_configurations::INS0, replay_mode);
 
-	int32_t sens_imu_mode = 1;
-	param_get(param_find("SENS_IMU_MODE"), &sens_imu_mode);
-
-	if (sens_imu_mode == 0) {
-		// ekf selector requires SENS_IMU_MODE = 0
-		multi_mode = true;
-
-		// IMUs (1 - 4 supported)
-		param_get(param_find("EKF2_MULTI_IMU"), &imu_instances);
-
-		if (imu_instances < 1 || imu_instances > 4) {
-			const int32_t imu_instances_limited = math::constrain(imu_instances, static_cast<int32_t>(1), static_cast<int32_t>(4));
-			PX4_WARN("EKF2_MULTI_IMU limited %" PRId32 " -> %" PRId32, imu_instances, imu_instances_limited);
-			param_set_no_notification(param_find("EKF2_MULTI_IMU"), &imu_instances_limited);
-			imu_instances = imu_instances_limited;
-		}
-
-		int32_t sens_mag_mode = 1;
-		param_get(param_find("SENS_MAG_MODE"), &sens_mag_mode);
-
-		if (sens_mag_mode == 0) {
-			param_get(param_find("EKF2_MULTI_MAG"), &mag_instances);
-
-			// Mags (1 - 4 supported)
-			if (mag_instances < 1 || mag_instances > 4) {
-				const int32_t mag_instances_limited = math::constrain(mag_instances, static_cast<int32_t>(1), static_cast<int32_t>(4));
-				PX4_WARN("EKF2_MULTI_MAG limited %" PRId32 " -> %" PRId32, mag_instances, mag_instances_limited);
-				param_set_no_notification(param_find("EKF2_MULTI_MAG"), &mag_instances_limited);
-				mag_instances = mag_instances_limited;
-			}
-
-		} else {
-			mag_instances = 1;
-		}
+	if (ekf2_inst) {
+		_objects[0].store(ekf2_inst);
+		ekf2_inst->ScheduleNow();
+			//把选出的传感器组合放入工作队列中，然后开始调度？
+		//然后接下来开始进入Run函数?
+		success = true;
 	}
 
-	if (multi_mode) {
-		// Start EKF2Selector if it's not already running
-		if (_ekf2_selector.load() == nullptr) {
-			EKF2Selector *inst = new EKF2Selector();
 
-			if (inst) {
-				_ekf2_selector.store(inst);
+	printf("replay_mode is :\n");
+	printf("%d\n",replay_mode);
 
-			} else {
-				PX4_ERR("Failed to create EKF2 selector");
-				return PX4_ERROR;
-			}
-		}
+	printf("multi_mode is :\n");
+	// printf("%d\n",multi_mode);
 
-		const hrt_abstime time_started = hrt_absolute_time();
-		const int multi_instances = math::min(imu_instances * mag_instances, static_cast<int32_t>(EKF2_MAX_INSTANCES));
-		int multi_instances_allocated = 0;
-
-		// allocate EKF2 instances until all found or arming
-		uORB::SubscriptionData<vehicle_status_s> vehicle_status_sub{ORB_ID(vehicle_status)};
-
-		bool ekf2_instance_created[MAX_NUM_IMUS][MAX_NUM_MAGS] {}; // IMUs * mags
-
-		while ((multi_instances_allocated < multi_instances)
-		       && (vehicle_status_sub.get().arming_state != vehicle_status_s::ARMING_STATE_ARMED)
-		       && ((hrt_elapsed_time(&time_started) < 30_s)
-			   || (vehicle_status_sub.get().hil_state == vehicle_status_s::HIL_STATE_ON))) {
-
-			vehicle_status_sub.update();
-
-			for (uint8_t mag = 0; mag < mag_instances; mag++) {
-				uORB::SubscriptionData<vehicle_magnetometer_s> vehicle_mag_sub{ORB_ID(vehicle_magnetometer), mag};
-
-				for (uint8_t imu = 0; imu < imu_instances; imu++) {
-
-					uORB::SubscriptionData<vehicle_imu_s> vehicle_imu_sub{ORB_ID(vehicle_imu), imu};
-					vehicle_mag_sub.update();
-
-					// Mag & IMU data must be valid, first mag can be ignored initially
-					if ((vehicle_mag_sub.advertised() || mag == 0) && (vehicle_imu_sub.advertised())) {
-
-						if (!ekf2_instance_created[imu][mag]) {
-							EKF2 *ekf2_inst = new EKF2(true, px4::ins_instance_to_wq(imu), false);
-
-							if (ekf2_inst && ekf2_inst->multi_init(imu, mag)) {
-								int actual_instance = ekf2_inst->instance(); // match uORB instance numbering
-
-								if ((actual_instance >= 0) && (_objects[actual_instance].load() == nullptr)) {
-									_objects[actual_instance].store(ekf2_inst);
-									success = true;
-									multi_instances_allocated++;
-									ekf2_instance_created[imu][mag] = true;
-
-									PX4_DEBUG("starting instance %d, IMU:%" PRIu8 " (%" PRIu32 "), MAG:%" PRIu8 " (%" PRIu32 ")", actual_instance,
-										  imu, vehicle_imu_sub.get().accel_device_id,
-										  mag, vehicle_mag_sub.get().device_id);
-
-									_ekf2_selector.load()->ScheduleNow();
-
-								} else {
-									PX4_ERR("instance numbering problem instance: %d", actual_instance);
-									delete ekf2_inst;
-									break;
-								}
-
-							} else {
-								PX4_ERR("alloc and init failed imu: %" PRIu8 " mag:%" PRIu8, imu, mag);
-								px4_usleep(100000);
-								break;
-							}
-						}
-
-					} else {
-						px4_usleep(1000); // give the sensors extra time to start
-						break;
-					}
-				}
-			}
-
-			if (multi_instances_allocated < multi_instances) {
-				px4_usleep(10000);
-			}
-		}
-
-	}
-
-#endif // !CONSTRAINED_FLASH
-
-	else {
-		// otherwise launch regular
-		EKF2 *ekf2_inst = new EKF2(false, px4::wq_configurations::INS0, replay_mode);
-
-		if (ekf2_inst) {
-			_objects[0].store(ekf2_inst);
-			ekf2_inst->ScheduleNow();
-			success = true;
-		}
-	}
+#ifdef CONSTRAINED_FLASH
+	printf("CONSTRAINED_FLASH is defined:\n");
+#else
+	printf("CONSTRAINED_FLASH is not defined\n");
+#endif
 
 	return success ? PX4_OK : PX4_ERROR;
 }

@@ -693,7 +693,7 @@ int I2CSPIDriverBase::module_start(const BusCLIArguments &cli, BusInstanceIterat
 		case BOARD_INVALID_BUS:
 			break;
 		}
-	}
+	} // while循环结束
 
 	if (!started && !cli.quiet_start) {
 		static constexpr char no_instance_started[] {"no instance started (no device on bus?)"};

@@ -35,6 +35,7 @@ def create_cov_matrix(i, j):
 
 def create_yaw_estimator_cov_matrix():
     # define a symbolic covariance matrix
+    # 定义一个符号协方差矩阵
     P = Matrix(3,3,create_cov_matrix)
 
     for index in range(3):
@@ -429,35 +430,49 @@ def yaw_estimator():
                 [sin(psi) ,  cos(psi)]])
 
     # attitude update equation
+    # 姿态角更新方程。这个属于状态转移方程，还是观测方程？
     psiNew = psi + daz
 
     # velocity update equations
+    # 速度更新方程。难道是观测方程？
     velNew = Matrix([vn,ve]) + Tbn*Matrix([dvx,dvy])
 
     # Define the state vectors
+    # 定义状态变量
     stateVector = Matrix([vn,ve,psi])
 
     # Define vector of process equations
+    # 定义过程方程的向量。看来在这个语境下，过程方程就对应着状态转移方程。
+    # newStateVector和StateVector分别对应k和k-1时刻的状态变量。
     newStateVector = Matrix([velNew,psiNew])
 
     # Calculate state transition matrix
+    # 计算状态转移矩阵F。这个很明显是在做预测。
     F = newStateVector.jacobian(stateVector)
 
     # Derive the covariance prediction equations
+    # 推导预测方程的协方差。难道说，纯粹的状态转移方程在这个语境下被称作过程方程，
+    # 而状态转移方程加上噪声驱动被称作预测方程？
     # Error growth in the inertial solution is assumed to be driven by 'noise' in the delta angles and
     # velocities, after bias effects have been removed.
+    # 惯性解中的误差增长是由角度增量和速度增量中的噪声驱动的（角度增量和加速度增量中的bias
+    # 误差已经被移除了）
 
     # derive the control(disturbance) influence matrix from IMU noise to state noise
+    # 推导从IMU噪声到下一时刻状态变量的控制（扰动）影响矩阵
     G = newStateVector.jacobian(Matrix([dvx,dvy,daz]))
 
     # derive the state error matrix
+    # 推导状态误差矩阵。与其说是推导，不如说这里是直接赋值了Q矩阵。
     distMatrix = Matrix([[dvxVar , 0 , 0],
                         [0 , dvyVar , 0],
                         [0 , 0 , dazVar]])
 
+    # 计算了将被用来叠加的过程噪声矩阵
     Q = G * distMatrix * G.T
 
     # propagate covariance matrix
+    # 往前递推协方差矩阵。这个矩阵里都是P(i,j)这种符号元素
     P = create_yaw_estimator_cov_matrix()
 
     P_new = F * P * F.T + Q

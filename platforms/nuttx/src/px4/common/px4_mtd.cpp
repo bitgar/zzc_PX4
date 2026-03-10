@@ -280,6 +280,9 @@ int px4_mtd_config(const px4_mtd_manifest_t *mft_mtd)
 {
 	int rv = -EINVAL;
 
+	int test_value_tmp =  mft_mtd ? (int)(0) : (int)(1);
+	printf("Mr Zhu,test_value_tmp is:  %d\n",test_value_tmp);
+
 	const px4_mtd_manifest_t *mtd_list = mft_mtd ? mft_mtd : &default_mtd_config;
 
 	if (mtd_list == nullptr) {

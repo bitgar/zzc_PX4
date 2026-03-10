@@ -216,6 +216,7 @@ enum TerrainFusionMask : int32_t {
 
 struct parameters {
 
+	// filter_update_interval_us这个参数可能跟EKF的调用频率有关，二者就是一个东西
 	int32_t filter_update_interval_us{10000}; ///< filter update interval in microseconds
 
 	// measurement source control

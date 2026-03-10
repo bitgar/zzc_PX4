@@ -1,0 +1,5 @@
+menuconfig EXAMPLES_ZZC_PX4_SIMPLE_APP_2
+	bool "zzc_px4_simple_app_2"
+	default n
+	---help---
+		Enable support for zzc_px4_simple_app_2

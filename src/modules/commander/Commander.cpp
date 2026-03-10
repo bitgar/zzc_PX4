@@ -2109,6 +2109,13 @@ Commander::run()
 				       false, true, hrt_elapsed_time(&_boot_timestamp));
 
 	while (!should_exit()) {
+	// printf("Mr Zhu, commander!:\n");
+	// printf("\n");
+	static bool printed = false;
+	if (!printed) {
+	PX4_INFO("Mr Zhu, commander!");
+	printed = true;
+	}
 
 		perf_begin(_loop_perf);
 

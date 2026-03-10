@@ -1,36 +1,3 @@
-/****************************************************************************
- *
- *   Copyright (c) 2020, 2021 PX4 Development Team. All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- *
- * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in
- *    the documentation and/or other materials provided with the
- *    distribution.
- * 3. Neither the name PX4 nor the names of its contributors may be
- *    used to endorse or promote products derived from this software
- *    without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
- * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
- * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
- * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
- * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
- * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
- * POSSIBILITY OF SUCH DAMAGE.
- *
- ****************************************************************************/
-
 #include "MPU6000.hpp"
 
 #include <px4_platform_common/getopt.h>
@@ -53,6 +20,8 @@ extern "C" int mpu6000_main(int argc, char *argv[])
 	BusCLIArguments cli{false, true};
 	cli.default_spi_frequency = SPI_SPEED;
 
+	// getOpt函数解析了传入的argv数组中存储的配置指令和非配置指令，
+	// 同时根据配置指令对BusCLIArguments实例中的成员进行了初始化配置。
 	while ((ch = cli.getOpt(argc, argv, "R:")) != EOF) {
 		switch (ch) {
 		case 'R':
@@ -61,6 +30,8 @@ extern "C" int mpu6000_main(int argc, char *argv[])
 		}
 	}
 
+	// 此时.optArg找到的是argv中的非配置指令。这部分的程序我没仔细推敲，
+	// 但是我推测是start/stop/status之类的指令。
 	const char *verb = cli.optArg();
 
 	if (!verb) {
@@ -68,8 +39,13 @@ extern "C" int mpu6000_main(int argc, char *argv[])
 		return -1;
 	}
 
+	printf("Mr Zhu,MODULE NAME is:\n");
+	printf(MODULE_NAME);
+	printf("\n");
 	BusInstanceIterator iterator(MODULE_NAME, cli, DRV_IMU_DEVTYPE_MPU6000);
 
+	// strcmp对比前后两个字符串，如果两个字符串相同，那么返回0。
+	// 从这里来看，如果cli中获取的非配置指令是start，那么进入下面的分支。
 	if (!strcmp(verb, "start")) {
 		return ThisDriver::module_start(cli, iterator);
 	}

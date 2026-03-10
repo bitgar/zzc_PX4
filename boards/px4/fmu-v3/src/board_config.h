@@ -1,51 +1,23 @@
-/****************************************************************************
- *
- *   Copyright (c) 2013-2016 PX4 Development Team. All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- *
- * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in
- *    the documentation and/or other materials provided with the
- *    distribution.
- * 3. Neither the name PX4 nor the names of its contributors may be
- *    used to endorse or promote products derived from this software
- *    without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
- * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
- * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
- * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
- * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
- * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
- * POSSIBILITY OF SUCH DAMAGE.
- *
- ****************************************************************************/
-
 /**
  * @file board_config.h
  *
  * PX4FMUv2 internal definitions
  */
+// 文件名称是board_config.h
+// 包含了PX4FMUv2的内部定义
 
 #pragma once
+// 确保头文件只被包含一次，避免重复定义
 
 /****************************************************************************************************
  * Included Files
  ****************************************************************************************************/
 
-#include <px4_platform_common/px4_config.h>
-#include <nuttx/compiler.h>
-#include <stdint.h>
+#include <px4_platform_common/px4_config.h> //包含了PX4平台的配置信息
+// 这个头文件很奇怪。px4_config.h文件include了一个名为px4_boardconfig.h的文件，
+// 而px4_boardconfig.h这个文件🈶只在build里有
+#include <nuttx/compiler.h> // 包含了编译器相关的配置
+#include <stdint.h> // C标准库中的头文件，定义了固定宽度的整数说明
 
 /* Run time Hardware detection */
 #define BOARD_HAS_SIMPLE_HW_VERSIONING 1
@@ -61,7 +33,7 @@
 #define HW_VER_FMUV2X_STATE    0xB /* PB12:PU:1 PB12:PD:0 PB4:PU:1 PB4PD:1 */
 #define HW_VER_TYPE_INIT {'V','2',0, 0}
 #define BOARD_NUM_SPI_CFG_HW_VERSIONS 3
-
+#define BOARD_ENABLE_CONSOLE_BUFFER
 /****************************************************************************************************
  * Definitions
  ****************************************************************************************************/

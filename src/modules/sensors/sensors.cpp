@@ -1,36 +1,3 @@
-/****************************************************************************
- *
- *   Copyright (c) 2012-2021 PX4 Development Team. All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- *
- * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in
- *    the documentation and/or other materials provided with the
- *    distribution.
- * 3. Neither the name PX4 nor the names of its contributors may be
- *    used to endorse or promote products derived from this software
- *    without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
- * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
- * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
- * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
- * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
- * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
- * POSSIBILITY OF SUCH DAMAGE.
- *
- ****************************************************************************/
-
 /**
  * @file sensors.cpp
  *
@@ -112,6 +79,7 @@ public:
 
 private:
 	const bool	_hil_enabled;			/**< if true, HIL is active */
+	// 我估计电机未解锁，_armed为false，电机解锁，_armed为true
 	bool		_armed{false};				/**< arming status of the vehicle */
 
 	hrt_abstime     _last_config_update{0};
@@ -238,6 +206,11 @@ Sensors::Sensors(bool hil_enabled) :
 {
 	_sensor_pub.advertise();
 
+	// 很明显，vehicle_acceleration和vehicle_angular_velocity两个模块是在这里随同
+	// Sensors模块的启动而启动的。
+	// 同时，我观察到vehicle_acceleration和vehicle_angular_velocity这两个模块的功能函数，
+	// 在Sensros 的其他地方没有被调用。因此，我推断vehicle_acceleration和vehicle_angular_velocity
+	// 是两个独立运行的模块。Sensors的作用只是启动和关闭它们。
 	_vehicle_angular_velocity.Start();
 	_vehicle_acceleration.Start();
 
@@ -306,19 +279,33 @@ Sensors::~Sensors()
 	perf_free(_loop_perf);
 }
 
+
 bool Sensors::init()
 {
+	// 把_vehicle_imu_sub[0]的callback/回调函数添加到了一个
+	// List表中。在publish-->write后会调用call函数，然后把模块添加到工作
+	// 队列中。
+	// 我推测，Sensors这里的这个call，是在传感器驱动发布数据的时候才会被
+	// 调用的。而传感器数据的发布，一是由GPIO中断控制，即调用中断服务函数，
+	// 二是会根据软件设置的频率来控制。
 	_vehicle_imu_sub[0].registerCallback();
+
+	// 调度当前这个Sensors模块。
+	// 接下来，直接去Run函数里瞧瞧吧。
 	ScheduleNow();
 	return true;
 }
 
+// 从函数名称上来看，这里是在更新与传感器相关的参数
 int Sensors::parameters_update()
 {
+	// 推测电机解锁时，_armed为true，参数更新函数直接返回，不再执行下面的程序。
+	// 也就是说，只有飞机未解锁时，才会执行下面的程序。
 	if (_armed) {
 		return 0;
 	}
 
+	// 获取空速的offset
 	/* Airspeed offset */
 	param_get(_parameter_handles.diff_pres_offset_pa, &(_parameters.diff_pres_offset_pa));
 #ifdef ADC_AIRSPEED_VOLTAGE_CHANNEL
@@ -329,6 +316,7 @@ int Sensors::parameters_update()
 	param_get(_parameter_handles.air_tube_length, &_parameters.air_tube_length);
 	param_get(_parameter_handles.air_tube_diameter_mm, &_parameters.air_tube_diameter_mm);
 
+	// 啥玩意儿，这里把传感器投票里的参数也更新了
 	_voted_sensors_update.parametersUpdate();
 
 	// mark all existing sensor calibrations active even if sensor is missing
@@ -508,6 +496,8 @@ Sensors::parameter_update_poll(bool forced)
 
 		// update parameters from storage
 		parameters_update();
+
+		// 没看懂这个函数在干什么，里面有2个虚函数，8成在哪里被重写覆盖了
 		updateParams();
 	}
 }
@@ -639,6 +629,7 @@ void Sensors::InitializeVehicleMagnetometer()
 
 void Sensors::Run()
 {
+	// 如果有优雅退出，那么就把回调函数/callback从List中取消掉。
 	if (should_exit()) {
 		// clear all registered callbacks
 		for (auto &sub : _vehicle_imu_sub) {
@@ -649,21 +640,31 @@ void Sensors::Run()
 		return;
 	}
 
+	// 我估计这里是在计数这个loop循环跑了多少次。反正uint64_t这个东西即使按照800Hz来跑，
+	// 也要等到一亿多年后才会溢出，所以无所谓了。
 	perf_begin(_loop_perf);
 
+	// 检查飞机有没有解锁
 	// check vehicle status for changes to publication state
 	if (_vcontrol_mode_sub.updated()) {
 		vehicle_control_mode_s vcontrol_mode{};
 
 		if (_vcontrol_mode_sub.copy(&vcontrol_mode)) {
+			// _armed记录了当前电机是否解锁
 			_armed = vcontrol_mode.flag_armed;
 		}
 	}
 
+	// 没解锁跑上面这个if分支，解锁后跑下面那个if分支。
+	// 看起来，无论解锁与否，这里都与传感器数据的发布无关。
+	// 更像是在更新参数。
 	// keep adding sensors as long as we are not armed,
 	// when not adding sensors poll for param updates
 	if ((!_armed && hrt_elapsed_time(&_last_config_update) > 500_ms) || (_last_config_update == 0)) {
 
+		// orb_group_count这个函数在看同一个ORB_ID有多少个实例。
+		// 以sensor_accel为例，我推测它这里是在看有多少个加速度计，
+		// 或者说有多少个在发布加速度的对应。
 		const int n_accel = orb_group_count(ORB_ID(sensor_accel));
 		const int n_baro  = orb_group_count(ORB_ID(sensor_baro));
 		const int n_gps   = orb_group_count(ORB_ID(sensor_gps));
@@ -687,33 +688,55 @@ void Sensors::Run()
 		_last_config_update = hrt_absolute_time();
 
 	} else {
+		// 函数parameter_update_poll实际上是调用了parameters_update作参数更新
 		// check parameters for updates
 		parameter_update_poll();
 	}
 
+	// 这行代码对_sensor_combined这个传感器类型的变量进行赋值，
+	// 同时发布了对应的status/状态的消息。
 	_voted_sensors_update.sensorsPoll(_sensor_combined);
 
+	// 当前传感器变量_sensor_combined的时间戳与上一时刻的时间戳_sensor_combined_prev_timestamp
+	// 不相等，说明传感器数据有更新。之后，设置相对时间戳，发布数据，更新上一时刻时间戳。
 	if (_sensor_combined.timestamp != _sensor_combined_prev_timestamp) {
 
+		// 没看懂为什么要设置相对时间戳
+		// 用投票里的加速度时间戳 减去 _sensor_combined里的时间戳
+		// 感觉这里跟投票算法有关系，或许我可以先不看这里
 		_voted_sensors_update.setRelativeTimestamps(_sensor_combined);
+
+		// 向外发布 _sensor_combined值
 		_sensor_pub.publish(_sensor_combined);
+
+		// 更新上一时刻的_sensor_combined的时间戳
 		_sensor_combined_prev_timestamp = _sensor_combined.timestamp;
 	}
 
+	// adc_poll和diff_pres_poll这2个函数都与差分气压相关。目前，我对这个不感兴趣。
+	// 因此，先放在这里不看
 	// check analog airspeed
 	adc_poll();
 
 	diff_pres_poll();
 
+	// 我是真搞不懂ScheduleDelayed为什么被称作备份调度，以后再看吧，目前来说
+	// 这个不关键
 	// backup schedule as a watchdog timeout
 	ScheduleDelayed(10_ms);
 
 	perf_end(_loop_perf);
 }
 
+// task_spawn是从main函数一路执行过来的
 int Sensors::task_spawn(int argc, char *argv[])
 {
+	// 很明显，这里的hil表示的是硬件在环（hard in loop）。硬件在环为true，说明
+	// 飞机在实际工作，而不是在做仿真。
 	bool hil_enabled = false;
+
+	// 这个在判断传感器模块是否存在错误。false表示没有问题，true表示有问题。
+	// 是否有问题是根据px4_getopt获得的命令来判断的。
 	bool error_flag = false;
 
 	int myoptind = 1;
@@ -737,12 +760,18 @@ int Sensors::task_spawn(int argc, char *argv[])
 		}
 	}
 
+	// 传感器模块有问题，直接退出。
 	if (error_flag) {
 		return PX4_ERROR;
 	}
 
+	// hil_enabled为true，作为传入参数，参与Sensors类instance这个实例的构建
+	// 构建函数中对空气数据/GPS位置/IMU/磁罗盘数据都作了初始化
 	Sensors *instance = new Sensors(hil_enabled);
 
+	// 下面这个是很经典的写法。虽然不知道为什么要store/存储实例对象，但是我
+	// 直接接受它这个设定吧。
+	// 重要的是，它调用了init函数。
 	if (instance) {
 		_object.store(instance);
 		_task_id = task_id_is_work_queue;
@@ -843,6 +872,9 @@ It runs in its own thread and polls on the currently selected gyro topic.
 	return 0;
 }
 
+// 这里是个非常经典的写法。
+// sensors是这个模块的名称，main表示它是个函数的入口，中间用_来连接。
+// 程序主体里的main调用的实际上是一个模板里的main。接下来会转task_spawn函数。
 extern "C" __EXPORT int sensors_main(int argc, char *argv[])
 {
 	return Sensors::main(argc, argv);

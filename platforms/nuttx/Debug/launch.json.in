@@ -5,7 +5,8 @@
             "name": "jlink (@PX4_BOARD@)",
             "device": "@DEBUG_DEVICE@",
             "svdFile": "@DEBUG_SVD_FILE_PATH@",
-            "executable": "${command:cmake.launchTargetPath}",
+            "gdbPath": "/usr/local/arm/gcc-arm-none-eabi-9-2020-q2-update/bin/arm-none-eabi-gdb",
+            "executable": "${workspaceFolder}/build/@PX4_BOARD@_default/@PX4_BOARD@_default.elf",
             "request": "launch",
             "type": "cortex-debug",
             "servertype": "jlink",
@@ -19,6 +20,87 @@
                 "source ${workspaceFolder}/platforms/nuttx/Debug/ARMv7M",
                 "set mem inaccessible-by-default off",
                 "set print pretty",
+            ]
+        },
+        {
+            "name": "OpenOCD jlink (@PX4_BOARD@)",
+            "gdbPath": "/usr/local/arm/gcc-arm-none-eabi-9-2020-q2-update/bin/arm-none-eabi-gdb",
+            "device": "@DEBUG_DEVICE@",
+            "svdFile": "@DEBUG_SVD_FILE_PATH@",
+            "executable": "${workspaceFolder}/build/@PX4_BOARD@_default/@PX4_BOARD@_default.elf",
+            "request": "launch",
+            "type": "cortex-debug",
+            "servertype": "openocd",
+            "serverpath": "/usr/bin/openocd",
+            "overrideGDB": true,
+            "interface": "swd",
+            "liveWatch": {
+                "enabled": true,
+                "samplesPerSecond": 5
+            },
+            "configFiles": [
+                "interface/jlink.cfg",
+                "target/stm32f4x.cfg"
+            ],
+            "openOCDLaunchCommands": [
+                "transport select swd",
+                "adapter_khz 1000",
+                "debug_level 0"
+            ],
+            "overrideGDBServerStartedRegex": "debug_level: 0",
+            "cwd": "${workspaceFolder}",
+            "internalConsoleOptions": "openOnSessionStart",
+            "preLaunchCommands": [
+                "source ${workspaceFolder}/platforms/nuttx/Debug/PX4",
+                "source ${workspaceFolder}/platforms/nuttx/Debug/NuttX",
+                "source ${workspaceFolder}/platforms/nuttx/Debug/ARMv7M",
+                "set mem inaccessible-by-default off",
+                "set print pretty"
+            ],
+            "postLaunchCommands": [
+                "monitor arm semihosting enable",
+                "add-symbol-file ${workspaceFolder}/build/@PX4_BOARD@_default/@PX4_BOARD@_default.elf 0x08004000"
+            ]
+        },
+        {
+            "name": "zzc OpenOCD DAPLink (@PX4_BOARD@)",
+            "gdbPath": "/usr/local/arm/gcc-arm-none-eabi-9-2020-q2-update/bin/arm-none-eabi-gdb",
+            "device": "STM32F427VI",
+            "svdFile": "",
+            "executable": "${workspaceFolder}/build/@PX4_BOARD@_default/@PX4_BOARD@_default.elf",
+            "request": "launch",
+            "type": "cortex-debug",
+            "servertype": "openocd",
+            "serverpath": "/usr/bin/openocd",
+            "overrideGDB": true,
+            "interface": "swd",
+            "liveWatch": {
+                "enabled": true,
+                "samplesPerSecond": 5
+            },
+            "configFiles": [
+                "interface/cmsis-dap.cfg",
+                "target/stm32f4x.cfg"
+            ],
+            "openOCDLaunchCommands": [
+                "transport select swd",
+                "adapter_khz 1000",
+                "debug_level 0"
+            ],
+            "loadFiles": [],
+            "overrideGDBServerStartedRegex": "debug_level: 0",
+            "cwd": "${workspaceFolder}",
+            "internalConsoleOptions": "openOnSessionStart",
+            "preLaunchCommands": [
+                "source ${workspaceFolder}/platforms/nuttx/Debug/PX4",
+                "source ${workspaceFolder}/platforms/nuttx/Debug/NuttX",
+                "source ${workspaceFolder}/platforms/nuttx/Debug/ARMv7M",
+                "set mem inaccessible-by-default off",
+                "set print pretty"
+            ],
+            "postLaunchCommands": [
+                "monitor arm semihosting enable",
+                "add-symbol-file ${workspaceFolder}/build/@PX4_BOARD@_default/@PX4_BOARD@_default.elf 0x08004000"
             ]
         },
         {

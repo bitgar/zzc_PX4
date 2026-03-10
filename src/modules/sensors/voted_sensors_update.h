@@ -1,36 +1,3 @@
-/****************************************************************************
- *
- *   Copyright (c) 2016-2022 PX4 Development Team. All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- *
- * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in
- *    the documentation and/or other materials provided with the
- *    distribution.
- * 3. Neither the name PX4 nor the names of its contributors may be
- *    used to endorse or promote products derived from this software
- *    without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
- * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
- * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
- * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
- * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
- * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
- * POSSIBILITY OF SUCH DAMAGE.
- *
- ****************************************************************************/
-
 #pragma once
 
 /**
@@ -107,16 +74,43 @@ private:
 	static constexpr uint8_t DEFAULT_PRIORITY = 50;
 
 	struct SensorData {
+		// chatgpt说这行代码删除了构造函数SensorData()
 		SensorData() = delete;
+
+		// 显式声明和定义构造函数SensorData()。
+		// 冒号“:”在 C++ 构造函数中是成员初始化列表的标志，表示构造函数在其
+		// 主体执行之前会先初始化某些成员变量。
+		// 这行代码的意思是，在执行构造函数SensorData(ORB_ID meta)前，把变量
+		// subscription作初始化处理，具体来说，是把uORB::Subscription subscription[MAX_SENSOR_COUNT]
+		// 这个大小的为数组赋值为{{meta, 0}, {meta, 1}, {meta, 2}, {meta, 3}}。
+		// 值的一提的是，函数SensorData(ORB_ID meta)的内容是空的。
+		// 此外，这行代码的结尾没有分号“;”。这表示这行代码是函数的定义。
 		explicit SensorData(ORB_ID meta) : subscription{{meta, 0}, {meta, 1}, {meta, 2}, {meta, 3}} {}
 
+		// 最所容纳4个传感器，所以这里定义了1个大小为4的subscription数组
 		uORB::Subscription subscription[MAX_SENSOR_COUNT]; /**< raw sensor data subscription */
+
+		// 投票机制的实现者？我印象里，这是个链表写法
 		DataValidatorGroup voter{1};
+
+		// 传感器切换次数的计数器。failover的意思是因为故障而切换。
 		unsigned int last_failover_count{0};
+
+		// 1个int32_t的，大小为4的数组。该数组记录了4个传感器的优先级。
 		int32_t priority[MAX_SENSOR_COUNT] {};
+
+		// 1个int32_t的，大小为4的数组。该数组记录了4个传感器的优先级配置。
 		int32_t priority_configured[MAX_SENSOR_COUNT] {};
+
+		// 4个传感器中，当前最好传感器的索引。
 		uint8_t last_best_vote{0}; /**< index of the latest best vote */
+
+		// 传感器订阅的次数计数器？
 		uint8_t subscription_count{0};
+
+		// 1个bool的，大小为4的数组。该数组记录了4个传感器是否公告的状态。
+		// 这里8成是有BUG的，因为它明明是个大小为4的数组，但是里面只有3个
+		// 初始化的false值，还缺1个。但是没指明的话，默认是false，所以没出问题。
 		bool advertised[MAX_SENSOR_COUNT] {false, false, false};
 	};
 
@@ -169,7 +163,9 @@ private:
 	matrix::Vector3f _accel_diff[MAX_SENSOR_COUNT] {};		/**< filtered accel differences between IMU units (m/s/s) */
 	matrix::Vector3f _gyro_diff[MAX_SENSOR_COUNT] {};			/**< filtered gyro differences between IMU uinits (rad/s) */
 
+	// 加速度驱动的设备id（针对各个uorb实例）
 	uint32_t _accel_device_id[MAX_SENSOR_COUNT] {};	/**< accel driver device id for each uorb instance */
+	// 陀螺仪驱动的设备id（针对各个uorb实例）
 	uint32_t _gyro_device_id[MAX_SENSOR_COUNT] {};	/**< gyro driver device id for each uorb instance */
 
 	uint64_t _last_accel_timestamp[MAX_SENSOR_COUNT] {};	/**< latest full timestamp */

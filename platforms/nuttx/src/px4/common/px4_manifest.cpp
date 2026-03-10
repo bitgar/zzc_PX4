@@ -48,6 +48,7 @@
 #include <px4_platform_common/log.h>
 
 #include <errno.h>
+#include </home/bitgar/PX4/PX4_1_13_3/PX4-Autopilot/platforms/nuttx/NuttX/nuttx/arch/arm/src/common/arm_internal.h>
 
 __EXPORT const px4_mft_s *board_get_manifest(void) weak_function;
 
@@ -70,12 +71,33 @@ const px4_mft_s *board_get_manifest(void)
 
 __EXPORT int px4_mft_configure(const px4_mft_s *mft)
 {
+	int tmp_out = 0;
 
 	if (mft != nullptr) {
 		for (uint32_t m = 0; m < mft->nmft; m++) {
+			// printf("\n%ld\n",m);
+			// arm_lowputc('\r');
+			// arm_lowputc('\n');
+			// arm_lowputc('z');
+			// arm_lowputc('\r');
+			// arm_lowputc('\n');
+			printf("\n");
+			printf("-------\n");
+			printf("Mr Zhu, you have arrived at %d",tmp_out);
+			printf("\n-------\n");
+			// printf("\n");
+
+			tmp_out = tmp_out + 1;
+			// printf("\n");
+			// printf("%ld",m);
+			// printf("\n");
+
+			// PX4_INFO_RAW("Mr Zhu %ld",m);
+
 			switch (mft->mfts[m].type) {
 			case MTD:
 				px4_mtd_config(static_cast<const px4_mtd_manifest_t *>(mft->mfts[m].pmft));
+				printf("Mr Zhu, you have arrived at MTD\n");
 				break;
 
 			case MFT:

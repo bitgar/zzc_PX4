@@ -1,36 +1,3 @@
-############################################################################
-#
-# Copyright (c) 2015 PX4 Development Team. All rights reserved.
-#
-# Redistribution and use in source and binary forms, with or without
-# modification, are permitted provided that the following conditions
-# are met:
-#
-# 1. Redistributions of source code must retain the above copyright
-#    notice, this list of conditions and the following disclaimer.
-# 2. Redistributions in binary form must reproduce the above copyright
-#    notice, this list of conditions and the following disclaimer in
-#    the documentation and/or other materials provided with the
-#    distribution.
-# 3. Neither the name PX4 nor the names of its contributors may be
-#    used to endorse or promote products derived from this software
-#    without specific prior written permission.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-# "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
-# FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
-# COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
-# INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
-# BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
-# OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
-# AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
-# LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
-# ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-# POSSIBILITY OF SUCH DAMAGE.
-#
-############################################################################
-
 #=============================================================================
 #
 #	Defined functions in this file
@@ -50,12 +17,14 @@
 #
 function(px4_os_add_flags)
 
+	# 这里看起来像是要把C++的一些配置引进来
 	include_directories(BEFORE SYSTEM
 		${PX4_SOURCE_DIR}/platforms/nuttx/NuttX/nuttx/include
 		${PX4_SOURCE_DIR}/platforms/nuttx/NuttX/nuttx/include/cxx
 		${PX4_SOURCE_DIR}/platforms/nuttx/NuttX/include/cxx	# custom new
 	)
 
+	# 这里看起来是我最关心的处理器的配置
 	include_directories(
 		${PX4_SOURCE_DIR}/platforms/nuttx/NuttX/nuttx/arch/${CONFIG_ARCH}/src/${CONFIG_ARCH_FAMILY}
 		${PX4_SOURCE_DIR}/platforms/nuttx/NuttX/nuttx/arch/${CONFIG_ARCH}/src/chip
@@ -63,6 +32,11 @@ function(px4_os_add_flags)
 
 		${PX4_SOURCE_DIR}/platforms/nuttx/NuttX/apps/include
 	)
+
+	# 变量CONFIG_ARCH的值是arm
+	message(STATUS "Mr Zhu, CONFIG_ARCH is: ${CONFIG_ARCH}")
+	# 变量CONFIG_ARCH_FAMILY的值是armv7-m
+	message(STATUS "Mr Zhu, CONFIG_ARCH_FAMILY is: ${CONFIG_ARCH_FAMILY}")
 
 	# prevent using the toolchain's std c++ library
 	add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-nostdinc++>)
@@ -105,6 +79,11 @@ endfunction()
 #		px4_os_determine_build_chip()
 #
 function(px4_os_determine_build_chip)
+
+	# 变量CONFIG_STM32_STM32F10XX的值 没有显示
+	message(STATUS "Mr Zhu, CONFIG_STM32_STM32F10XX is: ${CONFIG_STM32_STM32F10XX}")
+	# 变量CONFIG_STM32_STM32F4XXX的值是y
+	message(STATUS "Mr Zhu, CONFIG_STM32_STM32F4XXX is: ${CONFIG_STM32_STM32F4XXX}")
 
 	# determine chip and chip manufacturer based on NuttX config
 	if (CONFIG_STM32_STM32F10XX)

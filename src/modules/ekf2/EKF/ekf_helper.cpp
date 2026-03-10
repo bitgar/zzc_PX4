@@ -1350,6 +1350,7 @@ void Ekf::updateBaroHgtBias()
 		_baro_b_est.predict(dt);
 	}
 
+	// 看起来，EKF2认为GPS的高度是准确的，气压计高度与GPS高度的差就是气压计偏差的观测值
 	if (_gps_data_ready && !_gps_intermittent
 	    && _gps_checks_passed && _NED_origin_initialised
 	    && !_baro_hgt_faulty) {

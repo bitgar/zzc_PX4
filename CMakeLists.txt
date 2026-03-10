@@ -1,36 +1,3 @@
-############################################################################
-#
-# Copyright (c) 2017 - 2019 PX4 Development Team. All rights reserved.
-#
-# Redistribution and use in source and binary forms, with or without
-# modification, are permitted provided that the following conditions
-# are met:
-#
-# 1. Redistributions of source code must retain the above copyright
-#    notice, this list of conditions and the following disclaimer.
-# 2. Redistributions in binary form must reproduce the above copyright
-#    notice, this list of conditions and the following disclaimer in
-#    the documentation and/or other materials provided with the
-#    distribution.
-# 3. Neither the name PX4 nor the names of its contributors may be
-#    used to endorse or promote products derived from this software
-#    without specific prior written permission.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-# "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
-# FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
-# COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
-# INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
-# BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
-# OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
-# AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
-# LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
-# ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-# POSSIBILITY OF SUCH DAMAGE.
-#
-############################################################################
-
 #=============================================================================
 # CMAKE CODING STANDARD FOR PX4
 #
@@ -101,8 +68,26 @@
 
 cmake_minimum_required(VERSION 3.2 FATAL_ERROR)
 
+# PX4_SOURCE_DIR是一个变量，它被设置成了${CMAKE_CURRENT_SOURCE_DIR}，它的意思是
+# 源文件的路径是什么。
+# CACHE FILEPATH是set函数的一部分。它指明了PX4_SOURCE_DIR变量是一个FILEPATH类型的变量，
+# 并将PX4_SOURCE_DIR这个变量存储到了CMake的缓存中。FILEPATH类型的变量允许用户在
+# CMake GUI中选择文件夹的路径。
+# "PX4 source directory"是对变量PX4_SOURCE_DIR的描述。在CMake GUI中，用户可以看到
+# 变量PX4_SOURCE_DIR的描述，然后推测这个变量是干什么用的。
+# FORCE指无论CMkae的缓存中是否已经对变量PX4_SOURCE_DIR进行了的设置，在这句代码运行后，
+# 都会强制设置变量PX4_SOURCE_DIR的值为${CMAKE_CURRENT_SOURCE_DIR}。
 set(PX4_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}" CACHE FILEPATH "PX4 source directory" FORCE)
 set(PX4_BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}" CACHE FILEPATH "PX4 binary directory" FORCE)
+
+message(STATUS "Mr Zhu, we start now!")
+
+message(STATUS "CMAKE_CURRENT_SOURCE_DIR: ${CMAKE_CURRENT_SOURCE_DIR}")
+# 输出了-- CMAKE_CURRENT_SOURCE_DIR: /home/bitgar/PX4/PX4_1_13_3/PX4-Autopilot
+
+message(STATUS "CMAKE_CURRENT_BINARY_DIR: ${CMAKE_CURRENT_BINARY_DIR}")
+# 输出了-- CMAKE_CURRENT_BINARY_DIR: /home/bitgar/PX4/PX4_1_13_3/PX4-Autopilot/
+# build/px4_fmu-v3_default
 
 list(APPEND CMAKE_MODULE_PATH ${PX4_SOURCE_DIR}/cmake)
 include(px4_parse_function_args)
@@ -110,6 +95,8 @@ include(px4_parse_function_args)
 #=============================================================================
 # git
 #
+# 下面的代码，与github上的项目版本管理有关
+# 这部分代码与处理器和传感器等的配置无关
 include(px4_git)
 
 execute_process(
@@ -142,13 +129,19 @@ define_property(GLOBAL PROPERTY PX4_SRC_FILES
 #=============================================================================
 # configuration
 #
+# 这部分代码是在做PX4的软件在环仿真的配置吗？毕竟px4_sitl_default是指software in the loop，
+# 并不涉及硬件部分的东西
 
 set(CONFIG "px4_sitl_default" CACHE STRING "desired configuration")
 
+# 引入了一个名为px4_add_module的CMake脚本或模块。这个模块包含了一些指令和
+# 函数，能够用来添加PX4项目中的模块。
 include(px4_add_module)
+# 定义了名为config_module_list和config_kernel_list的变量，并且把变量设置为空值
 set(config_module_list)
 set(config_kernel_list)
 
+# 下面这部分程序与python相关
 # Find Python
 # If using catkin, Python 2 is found since it points
 # to the Python libs installed with the ROS distro
@@ -170,9 +163,20 @@ if(PYTHON_COVERAGE)
 	set(PYTHON_EXECUTABLE coverage run -p)
 endif()
 
+# 引入了名为px4_config的模块
+# 我粗略看了以下px4_config.cmake脚本，发现里面有一些关于固件版本配置的内容
+# 说不定，这个脚本就是我要看的内容的一部分
+# PX4_PLATFORM是在这个脚本中被引入的
 include(px4_config)
+
+# kconfig.cmake脚本中也存在一些配置信息。PX4_PLATFORM是在kconfig.cmake中被引入的。
 include(kconfig)
+
+# console输出了-- PX4 config file: /home/bitgar/
+# PX4/PX4_1_13_3/PX4-Autopilot/boards/px4/fmu-v3/default.px4board
 message(STATUS "PX4 config: ${PX4_CONFIG}")
+
+# console输出了-- PLATFORM nuttx
 message(STATUS "PX4 platform: ${PX4_PLATFORM}")
 
 
@@ -194,14 +198,26 @@ endif()
 
 set_property(GLOBAL PROPERTY PX4_MODULE_CONFIG_FILES)
 
+# 引入了px4_impl_os.cmake模块，这个模块很重要，我记得它包含了一部分处理器选型判断的程序
+# PX4_PLATFORM这个变量的值是nuttx
 include(platforms/${PX4_PLATFORM}/cmake/px4_impl_os.cmake)
 list(APPEND CMAKE_MODULE_PATH ${PX4_SOURCE_DIR}/platforms/${PX4_PLATFORM}/cmake)
 
+# PX4_SOURCE_DIR这个变量的值是
+# /home/bitgar/PX4/PX4_1_13_3/PX4-Autopilot
+# PX4_PLATFORM这个变量的值是nuttx
+message(STATUS "PX4_SOURCE_DIR is:  ${PX4_SOURCE_DIR}")
+
+# 引入了一个叫init.cmake的脚本。它是在做nuttx操作系统的初始化配置？
 if(EXISTS "${PX4_SOURCE_DIR}/platforms/${PX4_PLATFORM}/cmake/init.cmake")
 	include(init)
 endif()
 
+# 在设置CMake的构建（build）方式
 # CMake build type (Debug Release RelWithDebInfo MinSizeRel Coverage)
+# 下面句判断，意思是如果没有名为CMAKE_BUILD_TYPE的变量，那么就设置名为
+# PX4_BUILD_TYPE的变量，通过set函数。
+# 之后，用变量PX4_BUILD_TYPE中的值来设置CMAKE_BUILD_TYPE的值。
 if(NOT CMAKE_BUILD_TYPE)
 	if(${PX4_PLATFORM} STREQUAL "nuttx")
 		set(PX4_BUILD_TYPE "MinSizeRel")
@@ -232,6 +248,7 @@ message(STATUS "cmake build type: ${CMAKE_BUILD_TYPE}")
 #=============================================================================
 # project definition
 #
+# 看起来，这部分程序在配置C++的版本和语言特性
 project(px4 CXX C ASM)
 
 set(package-contact "px4users@googlegroups.com")
@@ -244,6 +261,10 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # For the catkin build process, unset build of dynamically-linked binaries
 # and do not change CMAKE_RUNTIME_OUTPUT_DIRECTORY
+# 变量PX4_BINARY_DIR的值是
+# /home/bitgar/PX4/PX4_1_13_3/PX4-Autopilot/build/px4_fmu-v3_default
+message(STATUS "Mr Zhu, PX4_BINARY_DIR is: ${PX4_BINARY_DIR}")
+
 if (NOT CATKIN_DEVEL_PREFIX)
 	set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PX4_BINARY_DIR})
 	set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG ${PX4_BINARY_DIR})
@@ -254,6 +275,7 @@ endif()
 
 #=============================================================================
 
+# 这里是在配置链接器
 # gold linker - use if available (posix only for now)
 if(${PX4_PLATFORM} STREQUAL "posix")
 	include(CMakeDependentOption)
@@ -311,6 +333,9 @@ if (CATKIN_DEVEL_PREFIX)
 endif()
 
 #=============================================================================
+# 下面这部分代码，就是我最关心的，关于处理器芯片的配置了
+# 但是，从命名上来看，它该不会只是在获取芯片的信息，并没有做配置吧？
+
 # get chip and chip manufacturer
 #
 px4_os_determine_build_chip()
@@ -322,18 +347,28 @@ if(NOT PX4_CHIP)
 endif()
 
 #=============================================================================
+# 我的印象里，下面这部分代码，在硬件配置方面也有所涉及
 # build flags
 #
 include(px4_add_common_flags)
+# px4_add_common_flags这个函数在配置编译器的特性
 px4_add_common_flags()
+
+# px4_os_add_flags这个函数添加了处理器的头文件
 px4_os_add_flags()
 
 #=============================================================================
+# 这部分代码难道也在做硬件配置？
 # board cmake init (optional)
 #
 if(EXISTS ${PX4_BOARD_DIR}/cmake/init.cmake)
 	include(${PX4_BOARD_DIR}/cmake/init.cmake)
 endif()
+
+# 变量PX4_BOARD_DIR的值是
+# /home/bitgar/PX4/PX4_1_13_3/PX4-Autopilot/boards/px4/fmu-v3
+message(STATUS "Mr Zhu, PX4_BOARD_DIR is: ${PX4_BOARD_DIR}")
+# 很明显，没有/PX4-Autopilot/boards/px4/fmu-v3/cmake/init.cmake这个文件
 
 #=============================================================================
 # message, and airframe generation
@@ -345,6 +380,7 @@ add_subdirectory(msg EXCLUDE_FROM_ALL)
 px4_generate_airframes_xml(BOARD ${PX4_BOARD})
 
 #=============================================================================
+# 外部项目是什么意思？难道是指树梅派之类的外接项目？
 # external projects
 #
 set(ep_base ${PX4_BINARY_DIR}/external)
@@ -360,6 +396,7 @@ execute_process(COMMAND ${CMAKE_COMMAND} -E make_directory ${ep_base}/Install/in
 include_directories(${ep_base}/Install/include)
 
 #=============================================================================
+# 很明显，这里跟上面是一类东西，是在指明外部模块的路径
 # external modules
 #
 set(external_module_paths)
@@ -376,6 +413,7 @@ endif()
 #=============================================================================
 # Testing - Automatic unit and integration testing with CTest
 #
+# 这里可能是在做自动化测试，我可以先不看
 
 # optionally enable cmake testing (supported only on posix)
 option(CMAKE_TESTING "Configure test targets" OFF)
@@ -411,12 +449,14 @@ endif()
 #=============================================================================
 # subdirectories
 #
+# 次级目录
 add_library(parameters_interface INTERFACE)
 add_library(kernel_parameters_interface INTERFACE)
 
 include(px4_add_library)
 add_subdirectory(src/lib EXCLUDE_FROM_ALL)
 
+# 变量PX4_PLATFORM的值是nuttx
 add_subdirectory(platforms/${PX4_PLATFORM}/src/px4)
 add_subdirectory(platforms EXCLUDE_FROM_ALL)
 
@@ -449,6 +489,9 @@ add_subdirectory(platforms/${PX4_PLATFORM})
 #=============================================================================
 # uORB graph generation: add a custom target 'uorb_graph'
 #
+
+# PX4_BOARD的值是px4_fmu-v3
+message(STATUS "Mr Zhu, PX4_BOARD is: ${PX4_BOARD}!")
 set(uorb_graph_config ${PX4_BOARD})
 
 set(graph_module_list "")

@@ -62,7 +62,7 @@
 using namespace time_literals;
 
 /**
- * Multicopter attitude control app start / stop handling function
+ * Multicopter attitude control axtern "C" __EXPORT int mc_att_contrpp start / stop handling function
  */
 extern "C" __EXPORT int mc_att_control_main(int argc, char *argv[]);
 

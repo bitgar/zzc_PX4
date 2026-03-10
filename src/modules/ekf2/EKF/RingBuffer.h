@@ -101,7 +101,8 @@ public:
 
 		// move tail if we overwrite it
 		if (_head == _tail && !_first_write) {
-			_tail = (_tail + 1) % _size;
+			_tail = (_tail + 1) % _size
+			;
 
 		} else {
 			_first_write = false;

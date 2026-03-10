@@ -1,36 +1,3 @@
-/****************************************************************************
- *
- *   Copyright (c) 2015-2020 PX4 Development Team. All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- *
- * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in
- *    the documentation and/or other materials provided with the
- *    distribution.
- * 3. Neither the name PX4 nor the names of its contributors may be
- *    used to endorse or promote products derived from this software
- *    without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
- * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
- * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
- * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
- * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
- * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
- * POSSIBILITY OF SUCH DAMAGE.
- *
- ****************************************************************************/
-
 /**
  * @file DataValidatorGroup.cpp
  *
@@ -126,12 +93,21 @@ void DataValidatorGroup::put(unsigned index, uint64_t timestamp, const float val
 	DataValidator *next = _first;
 	unsigned i = 0;
 
+	// next非空，则进入循环。
+	// 如果next为空，则不作任何处理，也没有返回值，估计程序就暴毙了。
+	// _first必然在进入这个函数前就已经被赋值过了。
 	while (next != nullptr) {
+		// 这里在从首节点到尾节点，遍历Group里所有的节点，寻找以index指定的节点
+		// 找到后，调用了put函数
 		if (i == index) {
+			// 下面这个put函数里面又调用了一个put函数，
+			// 总体来说，这行代码计算了低通滤波值，RMS等值。
 			next->put(timestamp, val, error_count, priority);
 			break;
 		}
 
+		// 我推测sibling这个函数是获取了nex的下一个节点。
+		// 所以，这行代码是让next指向了下一个节点。
 		next = next->sibling();
 		i++;
 	}
@@ -140,22 +116,43 @@ void DataValidatorGroup::put(unsigned index, uint64_t timestamp, const float val
 float *DataValidatorGroup::get_best(uint64_t timestamp, int *index)
 {
 
+	// 实例化一个DataValidator指针，并指向头节点。
 	DataValidator *next = _first;
 
 	// XXX This should eventually also include voting
+	// 定义一个索引值，表征预先估计的最好传感器。初始化为当前最好的传感器索引。
 	int pre_check_best = _curr_best;
+
+	// 定义预检confidence的，赋初始值为1.0
 	float pre_check_confidence = 1.0f;
+
+	// 定义预检优先级的，赋初始值为-1
 	int pre_check_prio = -1;
+
+	// 定义最大confidence，赋初始值为-1.0
 	float max_confidence = -1.0f;
+
+	// 定义最大优先级，赋初始值为-1000
 	int max_priority = -1000;
+
+	// 定义最大索引，赋初始值为-1
 	int max_index = -1;
+
+	// 实例化指向最好传感器的指针，赋初始值为空指针
 	DataValidator *best = nullptr;
 
 	int i = 0;
 
 	while (next != nullptr) {
+		// 用confidence(timestamp)函数来判断是否发生了传感器故障。
+		// 如果发生了故障，那么故障类型是什么。
+		// 故障了的话，返回的值是0，并且错误掩码会 或 上对应的值。
+		// 如果没有故障，返回一个计算后的confidence值，并且错误掩码会 或 上无错误的值。
 		float confidence = next->confidence(timestamp);
 
+		// 遍历到上一时刻的最好传感器的索引时，
+		// 预检优先级赋值为？的优先级
+		// 预检confidence赋值为？的confidence
 		if (i == pre_check_best) {
 			pre_check_prio = next->priority();
 			pre_check_confidence = confidence;
@@ -176,7 +173,10 @@ float *DataValidatorGroup::get_best(uint64_t timestamp, int *index)
 			best = next;
 		}
 
+		// 把next指向下一个节点
 		next = next->sibling();
+
+		// i加1
 		i++;
 	}
 

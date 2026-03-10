@@ -95,6 +95,11 @@ _param_prefix(param_prefix)
 
 	_use_dynamic_mixing = _param_sys_ctrl_alloc.get();
 
+	printf("Mr Zhu, you have accessed mixer_module.cpp:\n");
+	printf("_use_dynamic_mixing is:\n");
+	printf("%d\n",_use_dynamic_mixing);
+	printf("\n");
+
 	if (_use_dynamic_mixing) {
 		initParamHandles();
 

@@ -1,36 +1,3 @@
-/****************************************************************************
- *
- *   Copyright (c) 2015-2020 Estimation and Control Library (ECL). All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- *
- * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in
- *    the documentation and/or other materials provided with the
- *    distribution.
- * 3. Neither the name ECL nor the names of its contributors may be
- *    used to endorse or promote products derived from this software
- *    without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
- * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
- * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
- * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
- * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
- * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
- * POSSIBILITY OF SUCH DAMAGE.
- *
- ****************************************************************************/
-
 /**
  * @file control.cpp
  * Control functions for ekf attitude and position estimator.
@@ -58,6 +25,7 @@ void Ekf::controlFusionModes()
 		if ((angle_err_var_vec(0) + angle_err_var_vec(1)) < sq(math::radians(3.0f))) {
 			_control_status.flags.tilt_align = true;
 
+			// 根据控制状态来判断当前的高度源是哪个传感器，然后把指针指向这个传感器的名字
 			// send alignment status message to the console
 			const char *height_source = nullptr;
 
@@ -176,13 +144,17 @@ void Ekf::controlFusionModes()
 	controlHeightSensorTimeouts();
 
 	// control use of observations for aiding
-	controlMagFusion();
-	controlOpticalFlowFusion();
-	controlGpsFusion();
-	controlAirDataFusion();
-	controlBetaFusion();
-	controlDragFusion();
-	controlHeightFusion();
+	controlMagFusion(); // 虽然我知道这是在融合此罗盘，但是我没看懂它的思路
+	controlOpticalFlowFusion(); // 这个肯定是光流融合，我先不看
+	controlGpsFusion(); // 融合出了水平速度 垂直速度 水平位置
+	controlAirDataFusion(); // 融合出了风速
+	controlBetaFusion(); // 融合出了合成侧滑角
+	controlDragFusion(); //我不知道，这个是在融合阻力？
+	controlHeightFusion(); //融合出了高度，我要重点看
+
+	// 下面这些应该暂时不用看，要么是外接的辅助传感器，
+	//（中间有个假位置融合不清楚是怎么回事）
+	// 要么是航位推算
 
 	// Additional data odoemtery data from an external estimator can be fused.
 	controlExternalVisionFusion();
@@ -835,25 +807,29 @@ void Ekf::checkVerticalAccelerationHealth()
 
 void Ekf::controlHeightFusion()
 {
+	// 检查仿地，这是在看数据是否正常？
 	checkRangeAidSuitability();
 	const bool do_range_aid = (_params.range_aid == 1) && _is_range_aid_suitable;
 
+	// 判断高度传感器的类型是什么。vdist中的v，应该是vertical，dist应该是distance
 	switch (_params.vdist_sensor_type) {
 	default:
 		ECL_ERR("Invalid hgt mode: %" PRIi32, _params.vdist_sensor_type);
 
+	// 我估计_control_status.flags.baro_hgt在这里本身就是0，只有判断了case，
+	// 也即高度来源，才会置1
 	// FALLTHROUGH
 	case VDIST_SENSOR_BARO:
-		if (do_range_aid) {
+		if (do_range_aid) { // 判断是否采用仿地，如果采用，检查仿地数据是否正常，正常的话就用仿地数据来融合高度
 			if (!_control_status.flags.rng_hgt && _range_sensor.isDataHealthy()) {
 				startRngAidHgtFusion();
 			}
 
-		} else {
-			if (!_control_status.flags.baro_hgt) {
+		} else { // 如果不采用仿地，那么就采用气压计数据来融合高度，如果气压计数据异常，则尝试使用GPS数据来融合高度
+			if (!_control_status.flags.baro_hgt) { // 判断气压计数据是否正常，正常的话就用气压计数据来融合高度
 				if (!_baro_hgt_faulty && !_baro_hgt_intermittent) {
 					startBaroHgtFusion();
-
+				// 如果气压计数据不正常，就判断GPS数据是否正常，正常的话就用GPS数据来融合
 				} else if (!_control_status.flags.gps_hgt && !_gps_intermittent && _gps_checks_passed) {
 					// Use GPS as a fallback
 					startGpsHgtFusion();
@@ -920,10 +896,15 @@ void Ekf::controlHeightFusion()
 		break;
 	}
 
+	// 当GPS高度数据健康时，可以用来估计气压计的漂移Bias
+	// 当没有使用气压计时，会计算导航坐标系NED的坐标原点和气压计坐标原点间的偏置？
+	// 根据地形估计结果来决定是否开启地面效应？
 	updateBaroHgtBias();
 	updateBaroHgtOffset();
 	updateGroundEffect();
 
+	// 我估计_control_status.flags.baro_hgt在上面才开始直1，也就是说这里才开始调用融合算法
+	// fuseBaroHgt()是具体的气压高度融合算法的实现
 	if (_control_status.flags.baro_hgt) {
 
 		if (_baro_data_ready && !_baro_hgt_faulty) {

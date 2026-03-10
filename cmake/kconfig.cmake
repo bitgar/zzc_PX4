@@ -1,3 +1,7 @@
+# PX4_CONFIG_FILE这个变量的值是
+#/home/bitgar/PX4/PX4_1_13_3/PX4-Autopilot/boards/px4/fmu-v3/default.px4board
+message(STATUS "Mr Zhu, PX4_CONFIG_FILE is: ${PX4_CONFIG_FILE}!")
+
 set(BOARD_DEFCONFIG ${PX4_CONFIG_FILE} CACHE FILEPATH "path to defconfig" FORCE)
 set(BOARD_CONFIG ${PX4_BINARY_DIR}/boardconfig CACHE FILEPATH "path to config" FORCE)
 
@@ -12,6 +16,10 @@ set(GUICONFIG_PATH ${PYTHON_EXECUTABLE} -m guiconfig CACHE INTERNAL "guiconfig p
 set(DEFCONFIG_PATH ${PYTHON_EXECUTABLE} -m defconfig CACHE INTERNAL "defconfig program" FORCE)
 set(SAVEDEFCONFIG_PATH ${PYTHON_EXECUTABLE} -m savedefconfig CACHE INTERNAL "savedefconfig program" FORCE)
 set(GENCONFIG_PATH ${PYTHON_EXECUTABLE} -m genconfig CACHE INTERNAL "genconfig program" FORCE)
+
+# ARCHITECTURE这个变量的值是cortex-m4
+#/home/bitgar/PX4/PX4_1_13_3/PX4-Autopilot/boards/px4/fmu-v3/default.px4board
+message(STATUS "Mr Zhu, ARCHITECTURE is: ${CMAKE_SYSTEM_PROCESSOR}!")
 
 set(COMMON_KCONFIG_ENV_SETTINGS
 	PYTHON_EXECUTABLE=${PYTHON_EXECUTABLE}
@@ -28,6 +36,10 @@ set(COMMON_KCONFIG_ENV_SETTINGS
 )
 
 set(config_user_list)
+
+# BOARD_DEFCONFIG这个变量的值是
+#/home/bitgar/PX4/PX4_1_13_3/PX4-Autopilot/boards/px4/fmu-v3/default.px4board
+message(STATUS "Mr Zhu, BOARD_DEFCONFIG is: ${BOARD_DEFCONFIG}!")
 
 if(EXISTS ${BOARD_DEFCONFIG})
 
@@ -131,6 +143,9 @@ if(EXISTS ${BOARD_DEFCONFIG})
             string(REGEX REPLACE "(^[a-z]+)_([a-z0-9]+[a-z0-9]+)_([a-z0-9]+_[a-z0-9]+).*$" "\\2" driver_p5_subfolder ${driver})
             string(REGEX REPLACE "(^[a-z]+)_([a-z0-9]+[a-z0-9]+)_([a-z0-9]+_[a-z0-9]+).*$" "\\3" driver_p5_subsubfolder ${driver})
 
+            # 变量driver的值是  一大堆，但是在fmu-v3的default.px4board文件里
+            # message(STATUS "Mr Zhu, driver is: ${driver}")
+
             # Trick circumvent PX4 src naming problem with underscores and slashes
             if(EXISTS ${PX4_SOURCE_DIR}/src/drivers/${driver})
                 list(APPEND config_module_list drivers/${driver})
@@ -200,6 +215,8 @@ if(EXISTS ${BOARD_DEFCONFIG})
         endif()
     endforeach()
 
+    # 变量PLATFORM的值是
+    message(STATUS "Mr Zhu, PLATFORM is: ${PLATFORM}")
     if(PLATFORM)
         # set OS, and append specific platform module path
         set(PX4_PLATFORM ${PLATFORM} CACHE STRING "PX4 board OS" FORCE)

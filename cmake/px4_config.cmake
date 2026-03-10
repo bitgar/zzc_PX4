@@ -1,44 +1,21 @@
-############################################################################
-#
-#   Copyright (c) 2019 PX4 Development Team. All rights reserved.
-#
-# Redistribution and use in source and binary forms, with or without
-# modification, are permitted provided that the following conditions
-# are met:
-#
-# 1. Redistributions of source code must retain the above copyright
-#    notice, this list of conditions and the following disclaimer.
-# 2. Redistributions in binary form must reproduce the above copyright
-#    notice, this list of conditions and the following disclaimer in
-#    the documentation and/or other materials provided with the
-#    distribution.
-# 3. Neither the name PX4 nor the names of its contributors may be
-#    used to endorse or promote products derived from this software
-#    without specific prior written permission.
-#
-# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-# "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
-# FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
-# COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
-# INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
-# BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
-# OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
-# AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
-# LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
-# ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-# POSSIBILITY OF SUCH DAMAGE.
-#
-############################################################################
-
 # find PX4 config
 #  look for in tree board config that matches CONFIG input
 if(NOT PX4_CONFIG_FILE)
 
+	# find是搜索符合条件的文件的命令
+	# GLOB_RECURSE表示递归搜索，board_configs是存储结果的变量
+	# 在相对于${PX4_SOURCE_DIR}/boards的路径下搜索
+	# ${PX4_SOURCE_DIR}的值是/home/bitgar/PX4/PX4_1_13_3/PX4-Autopilot
+	# 筛选条件是boards文件夹下以.px4board结尾的文件
 	file(GLOB_RECURSE board_configs
 		RELATIVE "${PX4_SOURCE_DIR}/boards"
 		"boards/*.px4board"
 		)
+
+	# ${board_configs}的值是？？？因为这个分支没有进入，所以我不知道它的值
+	# 好像进来了这个分支。输出结果是
+	# /home/bitgar/PX4/PX4_1_13_3/PX4-Autopilot/boards/px4/fmu-v3/default.px4board
+	message(STATUS "Mr Zhu, board_configs is: ${board_configs}")
 
 	set(PX4_CONFIGS ${board_configs} CACHE STRING "PX4 board configs" FORCE)
 
@@ -89,7 +66,13 @@ if(NOT PX4_CONFIG_FILE)
 	message(FATAL_ERROR "PX4 config file not set, try one of ${PX4_CONFIGS}")
 endif()
 
+# 变量PX4_CONFIG_FILE的输出是
+# /home/bitgar/PX4/PX4_1_13_3/PX4-Autopilot/boards/px4/fmu-v3/default.px4board
 message(STATUS "PX4 config file: ${PX4_CONFIG_FILE}")
+
+# 变量PX4_BOARD_DIR的输出是
+# /home/bitgar/PX4/PX4_1_13_3/PX4-Autopilot/boards/px4/fmu-v3
+message(STATUS "Mr Zhu, PX4_BOARD_DIR is: ${PX4_BOARD_DIR}!")
 
 include_directories(${PX4_BOARD_DIR}/src)
 

@@ -76,10 +76,18 @@ void Subscription::unsubscribe()
 bool Subscription::ChangeInstance(uint8_t instance)
 {
 	if (instance != _instance) {
+	// 如果输入的实例序号与现存的实例序号不同，那么进入此分支
 		if (uORB::Manager::orb_device_node_exists(_orb_id, _instance)) {
+		// 判断ORB_ID为_orb_id的现存的序号为_instance的实例是否存在，若存在，则进入此分支
+
 			// if desired new instance exists, unsubscribe from current
+			// 先解除当前对ORB_ID为_orb_id的现存的序号为_instance的实例的订阅
 			unsubscribe();
+
+			// 更新_instance为输入的instance
 			_instance = instance;
+
+			// 订阅新的_instace
 			subscribe();
 			return true;
 		}

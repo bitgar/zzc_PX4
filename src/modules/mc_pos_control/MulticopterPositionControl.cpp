@@ -1,36 +1,3 @@
-/****************************************************************************
- *
- *   Copyright (c) 2013-2020 PX4 Development Team. All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- *
- * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in
- *    the documentation and/or other materials provided with the
- *    distribution.
- * 3. Neither the name PX4 nor the names of its contributors may be
- *    used to endorse or promote products derived from this software
- *    without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
- * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
- * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
- * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
- * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
- * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
- * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
- * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
- * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
- * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
- * POSSIBILITY OF SUCH DAMAGE.
- *
- ****************************************************************************/
-
 #include "MulticopterPositionControl.hpp"
 
 #include <float.h>
@@ -298,12 +265,28 @@ PositionControlStates MulticopterPositionControl::set_vehicle_states(const vehic
 
 void MulticopterPositionControl::Run()
 {
+	// printf("---------------------------------------\n");
+	// printf("---------------------------------------\n");
+	// printf("Mr Zhu, here is pos control!\n");
+	// printf("---------------------------------------\n");
 	if (should_exit()) {
 		_local_pos_sub.unregisterCallback();
 		exit_and_cleanup();
 		return;
 	}
 
+	// 我猜出来这里的逻辑是什么了。
+	// 备份调度在0.1s内最多发生一次。主要还是依赖于_local_pos_sub来调度位置控制的模块。
+	// ScheduleDelayed(100_ms);是直接把当前模块加入了WorkQueue中，在0.1秒后调度运行。
+	// _local_pos_sub则是随着位置数据来更新，触发call回调函数来把当前模块加入WorkQueue中，
+	// 立刻调度运行的。
+	// 每次通过_local_pos_sub的更新触发call回调函数时，会判定是否要把当前模块加入WorkQueue，
+	// 我推测，当WorkQueue中已经有了当前模块的情况下，call回调函数不会把当前模块加入WorkQueue。
+	// 如果加进去了，那么这里必然是有BUG的。这种情况下，每2.5ms调用一次位置控制模块，而
+	// 备份调度模块则是每100ms调用一次。也就是每40次，会连续调度2次位置控制模块。但是，
+	// 位置控制模块是需要根据时间间隔dt来运算的，所以连着调度2次问题也不大，从理论上来说，
+	// 只是时间间隔dt变小了，其他不变。至于是这2种可能中的哪一种，我先不作判定，以后有
+	// 时间了，再来分析。目前这2种理解，无论是哪一种，都不影响我对其他部分代码的理解。
 	// reschedule backup
 	ScheduleDelayed(100_ms);
 
@@ -313,20 +296,31 @@ void MulticopterPositionControl::Run()
 	vehicle_local_position_s local_pos;
 
 	if (_local_pos_sub.update(&local_pos)) {
+		// printf("---------------------------------------\n");
+		// printf("Mr Zhu, the local_pos has updated!\n");
+
+		// 获取发布的最新位置，这个数据来自EKF2。
+		// 先假定这个位置数据是融合位置吧。
 		const hrt_abstime time_stamp_now = local_pos.timestamp_sample;
+		// 计算上一时刻到当前时刻融合数据之间的时间间隔，记为dt
 		const float dt = math::constrain(((time_stamp_now - _time_stamp_last_loop) * 1e-6f), 0.002f, 0.04f);
+		// 更新上一时刻融合数据的时间戳，替换为当前融合位置的时间戳
 		_time_stamp_last_loop = time_stamp_now;
 
 		// set _dt in controllib Block for BlockDerivative
+		// 把时间间隔赋值给控制库？
 		setDt(dt);
 		_in_failsafe = false;
 
+		// 获取飞机当前的控制模式
 		_vehicle_control_mode_sub.update(&_vehicle_control_mode);
+		// 对飞机作落地检测
 		_vehicle_land_detected_sub.update(&_vehicle_land_detected);
 
 		if (_param_mpc_use_hte.get()) {
 			hover_thrust_estimate_s hte;
 
+			// 估计悬停时的推力，赋值给控制器
 			if (_hover_thrust_estimate_sub.update(&hte)) {
 				if (hte.valid) {
 					_control.updateHoverThrust(hte.hover_thrust);
@@ -334,10 +328,16 @@ void MulticopterPositionControl::Run()
 			}
 		}
 
+		// _control是位置控制类PositionControl的实例化对象。
+		// states是名为PositionControlStates的结构体类型的实例化对象。
 		PositionControlStates states{set_vehicle_states(local_pos)};
 
-		if (_vehicle_control_mode.flag_multicopter_position_control_enabled) {
+		// printf("---------------------------------------\n");
+		// printf("Mr Zhu, _vehicle_control_mode.flag_multicopter_position_control_enabled is: %d\n",_vehicle_control_mode.flag_multicopter_position_control_enabled);
 
+		// 在上文已获取到飞机的控制模式。当控制模式属于位置控制时，进入下面的分支。
+		if (_vehicle_control_mode.flag_multicopter_position_control_enabled) {
+			// 这里可能是规划的期望位置
 			const bool is_trajectory_setpoint_updated = _trajectory_setpoint_sub.update(&_setpoint);
 
 			// adjust existing (or older) setpoint with any EKF reset deltas
@@ -410,6 +410,8 @@ void MulticopterPositionControl::Run()
 
 			const bool flying = (_takeoff.getTakeoffState() >= TakeoffState::flight);
 
+			// printf("Mr Zhu, is_trajectory_setpoint_updated is %d:\n",is_trajectory_setpoint_updated);
+
 			if (is_trajectory_setpoint_updated) {
 				// make sure takeoff ramp is not amended by acceleration feed-forward
 				if (!flying) {
@@ -468,6 +470,7 @@ void MulticopterPositionControl::Run()
 
 			_control.setState(states);
 
+			// update函数对应位置控制器。位置控制器里有位置环，速度环和加速度环。
 			// Run position control
 			if (_control.update(dt)) {
 				_failsafe_land_hysteresis.set_state_and_update(false, time_stamp_now);
@@ -509,11 +512,13 @@ void MulticopterPositionControl::Run()
 			_vehicle_attitude_setpoint_pub.publish(attitude_setpoint);
 
 		} else {
+			// 如果控制模式不属于位置控制，那么进入此分支。
 			// an update is necessary here because otherwise the takeoff state doesn't get skiped with non-altitude-controlled modes
 			_takeoff.updateTakeoffState(_vehicle_control_mode.flag_armed, _vehicle_land_detected.landed, false, 10.f, true,
 						    time_stamp_now);
 		}
 
+		// 不管如何，都在Run函数里获取起飞状态。
 		// Publish takeoff status
 		const uint8_t takeoff_state = static_cast<uint8_t>(_takeoff.getTakeoffState());
 
@@ -522,14 +527,22 @@ void MulticopterPositionControl::Run()
 			_takeoff_status_pub.get().takeoff_state = takeoff_state;
 			_takeoff_status_pub.get().tilt_limit = _tilt_limit_slew_rate.getState();
 			_takeoff_status_pub.get().timestamp = hrt_absolute_time();
+
+			// 向外发布起飞状态
 			_takeoff_status_pub.update();
 		}
 
+		// 更新最新的重置计数器
 		// save latest reset counters
+		// 水平速度重置计数器
 		_vxy_reset_counter = local_pos.vxy_reset_counter;
+		// 垂向速度重置计数器
 		_vz_reset_counter = local_pos.vz_reset_counter;
+		// 水平位置重置计数器
 		_xy_reset_counter = local_pos.xy_reset_counter;
+		// 垂向位置重置计数器
 		_z_reset_counter = local_pos.z_reset_counter;
+		// 航向角重置计数器
 		_heading_reset_counter = local_pos.heading_reset_counter;
 	}
 

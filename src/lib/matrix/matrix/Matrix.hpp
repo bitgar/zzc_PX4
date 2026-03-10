@@ -176,6 +176,7 @@ public:
 		return res;
 	}
 
+	// 这段代码实现了矩阵的**逐元素除法（element-wise division）操作
 	Matrix<Type, M, N> edivide(const Matrix<Type, M, N> &other) const
 	{
 		Matrix<Type, M, N> res;
