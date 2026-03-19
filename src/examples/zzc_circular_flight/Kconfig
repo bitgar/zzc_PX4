@@ -1,0 +1,5 @@
+menuconfig EXAMPLES_ZZC_CIRCULAR_FLIGHT
+    bool "ZZC Circular Flight Example"
+    default n
+    ---help---
+        Enable ZZC Circular Flight example for offboard mode.
