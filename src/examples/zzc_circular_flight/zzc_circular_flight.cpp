@@ -14,9 +14,14 @@
 
 extern "C" __EXPORT int zzc_circular_flight_main(int argc, char *argv[]);
 
-int zzc_circular_flight_main(int argc, char *argv[])
+static bool thread_should_exit = false;
+static bool thread_running = false;
+static int daemon_task;
+
+int zzc_circular_flight_thread_main(int argc, char *argv[])
 {
-    PX4_INFO("Starting zzc_circular_flight...");
+    thread_running = true;
+    PX4_INFO("Starting zzc_circular_flight loop...");
 
     // Publishers
     orb_advert_t offboard_control_mode_pub = orb_advertise(ORB_ID(offboard_control_mode), nullptr);
@@ -31,7 +36,7 @@ int zzc_circular_flight_main(int argc, char *argv[])
     int iteration = 0;
 
     // We must publish offboard setpoints before switching to OFFBOARD mode.
-    while (true) {
+    while (!thread_should_exit) {
         // Publish offboard control mode
         offboard_control_mode_s ocm{};
         ocm.position = true;
@@ -102,6 +107,38 @@ int zzc_circular_flight_main(int argc, char *argv[])
         iteration++;
         usleep(50000); // 20Hz
     }
+
+    PX4_INFO("zzc_circular_flight exited.");
+    thread_running = false;
+    return 0;
+}
+
+int zzc_circular_flight_main(int argc, char *argv[])
+{
+    if (argc > 1 && strcmp(argv[1], "stop") == 0) {
+        if (!thread_running) {
+            PX4_WARN("zzc_circular_flight is not running.");
+            return 0;
+        }
+        thread_should_exit = true;
+        PX4_INFO("Stopping zzc_circular_flight...");
+        return 0;
+    }
+
+    if (thread_running) {
+        PX4_WARN("zzc_circular_flight is already running.");
+        return 0;
+    }
+
+    thread_should_exit = false;
+    PX4_INFO("Starting zzc_circular_flight daemon...");
+
+    daemon_task = px4_task_spawn_cmd("zzc_circular_flight",
+                                     SCHED_DEFAULT,
+                                     SCHED_PRIORITY_DEFAULT,
+                                     2000,
+                                     zzc_circular_flight_thread_main,
+                                     (char *const *)argv);
 
     return 0;
 }
